@@ -1,22 +1,24 @@
 import "dotenv/config";
 import { config } from "@/config";
-import { WorkerContainer } from "@/worker/worker-container";
+import { Bootstrap } from "@/composition/bootstrap";
+import { Tokens } from "@/di/tokens";
 import { WorkerPool } from "@/worker/worker-pool";
 import { KafkaToBullmqBridge } from "@/worker/kafka-bridge";
 
 /**
  * Worker process (`pnpm worker`). Runs OUTSIDE Next.js: it owns the Kafka
  * consumer + BullMQ workers, so background work doesn't share a request
- * lifecycle. The single top-level call at the bottom is the process entrypoint.
+ * lifecycle. It resolves its event routes from the DI container, then wires the
+ * pool + bridge. The single top-level call at the bottom is the entrypoint.
  */
 class WorkerApplication {
   private readonly pool: WorkerPool;
   private readonly bridge: KafkaToBullmqBridge;
 
   constructor() {
-    const container = new WorkerContainer();
-    this.pool = new WorkerPool(container.routes);
-    this.bridge = new KafkaToBullmqBridge(container.routes);
+    const routes = Bootstrap.worker().resolve(Tokens.eventRoutes);
+    this.pool = new WorkerPool(routes);
+    this.bridge = new KafkaToBullmqBridge(routes);
   }
 
   async start(): Promise<void> {

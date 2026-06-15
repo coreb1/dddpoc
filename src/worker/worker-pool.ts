@@ -1,6 +1,6 @@
 import { Worker, type Job } from "bullmq";
 import { RedisConnection } from "@/infrastructure/messaging/bullmq/connection";
-import type { EventRoute } from "@/worker/worker-container";
+import type { EventRoute } from "@/worker/event-route";
 
 /**
  * Owns the BullMQ Workers — one per routed queue. BullMQ gives us, for free:

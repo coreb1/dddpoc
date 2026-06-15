@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { Container } from "@/composition/container";
+import { Bootstrap } from "@/composition/bootstrap";
+import { Tokens } from "@/di/tokens";
 import { ApiController } from "@/interface/api-controller";
 
 const CreateEventSchema = z.object({
@@ -20,11 +21,11 @@ const UpdateEventSchema = z.object({
 /** HTTP controller for the Event resource. */
 export class EventController extends ApiController {
   private get service() {
-    return Container.instance().events;
+    return Bootstrap.web().resolve(Tokens.eventService);
   }
 
   private get ticketService() {
-    return Container.instance().tickets;
+    return Bootstrap.web().resolve(Tokens.ticketService);
   }
 
   list() {

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { Container } from "@/composition/container";
+import { Bootstrap } from "@/composition/bootstrap";
+import { Tokens } from "@/di/tokens";
 import { ApiController } from "@/interface/api-controller";
 
 const IssueTicketSchema = z.object({
@@ -11,7 +12,7 @@ const IssueTicketSchema = z.object({
 /** HTTP controller for the Ticket resource. */
 export class TicketController extends ApiController {
   private get service() {
-    return Container.instance().tickets;
+    return Bootstrap.web().resolve(Tokens.ticketService);
   }
 
   list() {

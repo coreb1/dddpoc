@@ -1,6 +1,8 @@
 import "dotenv/config";
 import { config } from "@/config";
-import { RepositoryFactory, type Repositories } from "@/infrastructure/persistence/factory";
+import { Bootstrap } from "@/composition/bootstrap";
+import { Tokens } from "@/di/tokens";
+import type { Repositories } from "@/infrastructure/persistence/factory";
 import { User } from "@/domain/user/user.entity";
 import { Event } from "@/domain/event/event.entity";
 
@@ -13,7 +15,8 @@ class Seeder {
   private readonly repos: Repositories;
 
   constructor() {
-    this.repos = new RepositoryFactory().create();
+    // Resolve the repository bundle from the DI container, same as the app.
+    this.repos = Bootstrap.worker().resolve(Tokens.repositories);
   }
 
   async run(): Promise<void> {

@@ -11,6 +11,7 @@ A compact demo of **Domain-Driven Design / Clean Architecture in TypeScript** on
 - **Application services** orchestrate use cases (load → call domain → save → publish) and hold only *cross-aggregate* rules (uniqueness, capacity).
 - **The dependency rule points inward:** `interface → application → domain`; `infrastructure` implements the inner ports. The domain depends on nothing.
 - **Side effects are decoupled** behind ports and driven by events, so the core never imports Kafka/HTTP/Postgres.
+- **Dependency injection** wires it all together: classes receive their collaborators via constructors; a small IoC container resolves the graph from bindings declared in one composition root (`Bootstrap`).
 
 ## How the code is organized
 
@@ -33,10 +34,21 @@ src/
     external/          mock external API + stub PDF generator + FaultInjector
     resilience/        CircuitBreaker
   interface/       ApiController + ErrorMapper + per-resource controllers
-  composition/     Container — composition root for the web process
+  di/              IoC mechanism: Token<T>, Container (register/resolve), Tokens
+  composition/     Bootstrap — composition root: binds tokens → implementations
   app/api/…        Next.js route handlers (thin: delegate to controllers)
-  worker/          WorkerContainer + WorkerPool + KafkaToBullmqBridge (separate process)
+  worker/          WorkerPool + KafkaToBullmqBridge + EventRoute (separate process)
 ```
+
+### Dependency injection
+
+`di/` is the mechanism, `composition/bootstrap.ts` is the policy:
+
+- **`Token<T>`** — a typed key, so `resolve(Tokens.userService)` returns a `UserService` with no cast.
+- **`Container`** — `register(token, factory)` + `resolve(token)`, with lazy singletons (nothing connects to Postgres/Kafka until first resolved).
+- **`Bootstrap`** — the one place naming concrete classes: `Bootstrap.web()` builds the API container (event bus + services), `Bootstrap.worker()` the worker container (adapters + handler routes). Controllers call `Bootstrap.web().resolve(...)`; `worker/main.ts` resolves its routes.
+
+Swapping any implementation (e.g. an in-memory `EventBus` for tests, a Mongo repository) is a **one-line change in `Bootstrap`** — services, handlers, controllers and the domain are untouched.
 
 ## How it works
 

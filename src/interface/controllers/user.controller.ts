@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { Container } from "@/composition/container";
+import { Bootstrap } from "@/composition/bootstrap";
+import { Tokens } from "@/di/tokens";
 import { ApiController } from "@/interface/api-controller";
 
 const CreateUserSchema = z.object({
@@ -11,7 +12,7 @@ const CreateUserSchema = z.object({
 /** HTTP controller for the User resource. Route handlers delegate here. */
 export class UserController extends ApiController {
   private get service() {
-    return Container.instance().users;
+    return Bootstrap.web().resolve(Tokens.userService);
   }
 
   list() {

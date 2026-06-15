@@ -2,7 +2,7 @@ import type { Consumer } from "kafkajs";
 import type { DomainEventEnvelope } from "@/domain/shared/domain-event";
 import { KafkaConnection, Topics } from "@/infrastructure/messaging/kafka/kafka-client";
 import { QueueRegistry, type QueueName } from "@/infrastructure/messaging/bullmq/queues";
-import type { EventRoute } from "@/worker/worker-container";
+import type { EventRoute } from "@/worker/event-route";
 
 /**
  * The BRIDGE. A Kafka consumer subscribes to the routed domain-event topics
