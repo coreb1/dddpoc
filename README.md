@@ -69,6 +69,18 @@ HTTP route → Controller → Service → aggregate.record(event) + repo.save()
 
 **Swap persistence** with one env var — `PERSISTENCE=sql` (Drizzle/Postgres) or `json` (writes `./.data/*.json`). Only `RepositoryFactory` reads it; domain, services, controllers, and worker are identical either way.
 
+## Testing (`pnpm test`)
+
+DDD makes features cheap to test because business rules live in pure objects and
+side effects sit behind ports. The suite (Vitest, `test/`) walks the pyramid:
+
+- **Domain** (`test/domain/`) — value objects + entity invariants/behavior. No mocks, no I/O: just `new` and assert (`Email` normalization, `User.register` events, `Event` publish rules, `Ticket.isValid`).
+- **Application** (`test/application/`) — services wired to **in-memory port fakes** (`test/fakes/`): `InMemoryUserRepository`, `RecordingEventBus`. Asserts cross-aggregate rules (email uniqueness, oversell, disabled-user) and that the right domain events were published — all without Postgres or Kafka.
+- **Infrastructure** (`test/infrastructure/`) — the `CircuitBreaker` driven by an injected clock (deterministic, no fake timers).
+- **DI** (`test/di/`) — the container, including assembling a real `UserService` entirely from fakes — the swappability payoff, demonstrated.
+
+The fakes implement the same ports the real adapters do, so the code under test is byte-for-byte what runs in production — only the edges change.
+
 ## Quick start
 
 ```bash
@@ -97,5 +109,6 @@ Then publish an event (`POST /api/events`, `POST /api/events/:id/publish`) and i
 | `pnpm infra:up` / `infra:down` | Kafka + Redis |
 | `pnpm db:generate` / `db:migrate` / `db:studio` | Drizzle |
 | `pnpm seed` | sample data |
+| `pnpm test` / `pnpm test:watch` | Vitest suite |
 | `pnpm typecheck` | `tsc --noEmit` |
 ```
