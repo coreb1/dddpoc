@@ -1,24 +1,8 @@
-import { z } from "zod";
-import { getContainer } from "@/composition/container";
-import { handle, parseBody } from "@/interface/http";
+import { EventController } from "@/interface/controllers/event.controller";
 
 export const dynamic = "force-dynamic";
 
-const CreateEvent = z.object({
-  title: z.string().min(3),
-  description: z.string().default(""),
-  organizerId: z.string().min(1),
-  startsAt: z.string().datetime({ message: "startsAt must be an ISO datetime" }),
-  capacity: z.number().int().positive(),
-});
+const controller = new EventController();
 
-export async function GET() {
-  return handle(() => getContainer().events.list());
-}
-
-export async function POST(req: Request) {
-  return handle(async () => {
-    const body = await parseBody(req, CreateEvent);
-    return getContainer().events.create(body);
-  });
-}
+export const GET = () => controller.list();
+export const POST = (req: Request) => controller.create(req);

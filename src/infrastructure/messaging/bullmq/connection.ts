@@ -3,13 +3,15 @@ import { config } from "@/config";
 
 /**
  * Shared ioredis connection for BullMQ. `maxRetriesPerRequest: null` is
- * required by BullMQ for blocking commands used by workers.
+ * required by BullMQ for the blocking commands its workers use.
  */
-let _connection: Redis | null = null;
+export class RedisConnection {
+  private static instance: Redis | null = null;
 
-export function getRedis(): Redis {
-  if (!_connection) {
-    _connection = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
+  static getClient(): Redis {
+    if (!RedisConnection.instance) {
+      RedisConnection.instance = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
+    }
+    return RedisConnection.instance;
   }
-  return _connection;
 }

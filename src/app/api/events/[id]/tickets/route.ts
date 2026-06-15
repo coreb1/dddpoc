@@ -1,12 +1,11 @@
-import { getContainer } from "@/composition/container";
-import { handle } from "@/interface/http";
+import { EventController } from "@/interface/controllers/event.controller";
 
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
+const controller = new EventController();
+
 /** List tickets issued for a given event. */
-export async function GET(_req: Request, { params }: Params) {
-  const { id } = await params;
-  return handle(() => getContainer().tickets.listByEvent(id));
-}
+export const GET = async (_req: Request, { params }: Params) =>
+  controller.listTickets((await params).id);

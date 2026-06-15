@@ -3,19 +3,22 @@ import { Pool } from "pg";
 import { config } from "@/config";
 import * as schema from "@/infrastructure/persistence/sql/schema";
 
+export type Db = ReturnType<typeof drizzle<typeof schema>>;
+
 /**
  * Single shared connection pool + Drizzle instance. Lazily created so that
  * running the demo in `json` mode never opens a Postgres connection.
  */
-let _db: ReturnType<typeof drizzle<typeof schema>> | null = null;
+export class SqlDatabase {
+  private static instance: Db | null = null;
 
-export function getDb() {
-  if (!_db) {
-    const pool = new Pool({ connectionString: config.databaseUrl });
-    _db = drizzle(pool, { schema });
+  static getClient(): Db {
+    if (!SqlDatabase.instance) {
+      const pool = new Pool({ connectionString: config.databaseUrl });
+      SqlDatabase.instance = drizzle(pool, { schema });
+    }
+    return SqlDatabase.instance;
   }
-  return _db;
 }
 
-export type Db = ReturnType<typeof getDb>;
 export { schema };

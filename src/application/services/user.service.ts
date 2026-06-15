@@ -1,5 +1,5 @@
 import type { EventBus } from "@/application/ports/event-bus";
-import { toUserDto, type UserDto } from "@/application/dto";
+import { UserDto } from "@/application/dto";
 import { NotFoundError, InvariantViolationError } from "@/domain/shared/errors";
 import { Email } from "@/domain/shared/value-objects/email";
 import { User } from "@/domain/user/user.entity";
@@ -36,29 +36,29 @@ export class UserService {
     // into the external-API sync job (retry + circuit breaker).
     await this.bus.publish(user.pullEvents());
 
-    return toUserDto(user);
+    return UserDto.fromDomain(user);
   }
 
   async get(id: string): Promise<UserDto> {
-    return toUserDto(await this.load(id));
+    return UserDto.fromDomain(await this.load(id));
   }
 
   async list(): Promise<UserDto[]> {
-    return (await this.users.list()).map(toUserDto);
+    return (await this.users.list()).map((u) => UserDto.fromDomain(u));
   }
 
   async disable(id: string): Promise<UserDto> {
     const user = await this.load(id);
     user.disable();
     await this.users.save(user);
-    return toUserDto(user);
+    return UserDto.fromDomain(user);
   }
 
   async enable(id: string): Promise<UserDto> {
     const user = await this.load(id);
     user.enable();
     await this.users.save(user);
-    return toUserDto(user);
+    return UserDto.fromDomain(user);
   }
 
   async delete(id: string): Promise<void> {

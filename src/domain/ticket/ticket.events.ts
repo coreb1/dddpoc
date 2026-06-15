@@ -1,6 +1,4 @@
-import { makeEvent, type DomainEvent } from "@/domain/shared/domain-event";
-
-export const TICKET_ISSUED = "ticket.issued";
+import { DomainEvent } from "@/domain/shared/domain-event";
 
 export interface TicketIssuedPayload {
   ticketId: string;
@@ -8,8 +6,11 @@ export interface TicketIssuedPayload {
   ownerId: string;
 }
 
-export type TicketIssued = DomainEvent<TicketIssuedPayload>;
+/** Emitted when a ticket is issued; downstream triggers PDF generation. */
+export class TicketIssued extends DomainEvent<TicketIssuedPayload> {
+  static readonly NAME = "ticket.issued";
 
-export function ticketIssued(p: TicketIssuedPayload): TicketIssued {
-  return makeEvent(TICKET_ISSUED, p.ticketId, p);
+  constructor(payload: TicketIssuedPayload) {
+    super(TicketIssued.NAME, payload.ticketId, payload);
+  }
 }

@@ -1,25 +1,29 @@
 import { Kafka, logLevel } from "kafkajs";
 import { config } from "@/config";
 
-/** Lazily-created shared Kafka client. */
-let _kafka: Kafka | null = null;
+/** Lazily-created, shared Kafka client. */
+export class KafkaConnection {
+  private static instance: Kafka | null = null;
 
-export function getKafka(): Kafka {
-  if (!_kafka) {
-    _kafka = new Kafka({
-      clientId: config.kafka.clientId,
-      brokers: config.kafka.brokers,
-      logLevel: logLevel.NOTHING,
-      retry: { retries: 5 },
-    });
+  static getClient(): Kafka {
+    if (!KafkaConnection.instance) {
+      KafkaConnection.instance = new Kafka({
+        clientId: config.kafka.clientId,
+        brokers: config.kafka.brokers,
+        logLevel: logLevel.NOTHING,
+        retry: { retries: 5 },
+      });
+    }
+    return KafkaConnection.instance;
   }
-  return _kafka;
 }
 
 /**
- * One topic per event name. Topic auto-creation is enabled in docker-compose,
- * so we don't pre-provision them for the demo.
+ * Resolves a domain-event name to its Kafka topic. One topic per event name;
+ * topic auto-creation is enabled in docker-compose so we don't pre-provision.
  */
-export function topicForEvent(eventName: string): string {
-  return eventName; // e.g. "user.registered", "event.published", "ticket.issued"
+export class Topics {
+  static forEvent(eventName: string): string {
+    return eventName; // e.g. "user.registered", "event.published", "ticket.issued"
+  }
 }

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { PdfGenerator } from "@/application/ports/pdf-generator";
 import { config } from "@/config";
 import { CircuitBreaker } from "@/infrastructure/resilience/circuit-breaker";
-import { delay, maybeFail } from "@/infrastructure/external/flaky";
+import { FaultInjector } from "@/infrastructure/external/fault-injector";
 
 /**
  * Stub PdfGenerator: writes a tiny text file standing in for a real PDF. Same
@@ -11,11 +11,13 @@ import { delay, maybeFail } from "@/infrastructure/external/flaky";
  * `ticket.issued` job demonstrates retry/backoff too.
  */
 export class FilePdfGenerator implements PdfGenerator {
-  private breaker = new CircuitBreaker({
+  private readonly breaker = new CircuitBreaker({
     name: "pdf-generator",
     failureThreshold: 3,
     resetTimeoutMs: 10_000,
   });
+
+  constructor(private readonly faults: FaultInjector = new FaultInjector()) {}
 
   async generateTicketPdf(input: {
     ticketId: string;
@@ -23,8 +25,8 @@ export class FilePdfGenerator implements PdfGenerator {
     ownerId: string;
   }): Promise<{ location: string }> {
     return this.breaker.execute(async () => {
-      await delay(200);
-      maybeFail("pdf-generator.generateTicketPdf");
+      await this.faults.delay(200);
+      this.faults.maybeFail("pdf-generator.generateTicketPdf");
 
       await mkdir(config.pdfOutputDir, { recursive: true });
       const location = join(config.pdfOutputDir, `${input.ticketId}.pdf.txt`);

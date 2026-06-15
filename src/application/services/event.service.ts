@@ -1,5 +1,5 @@
 import type { EventBus } from "@/application/ports/event-bus";
-import { toEventDto, type EventDto } from "@/application/dto";
+import { EventDto } from "@/application/dto";
 import { NotFoundError } from "@/domain/shared/errors";
 import { Event } from "@/domain/event/event.entity";
 import type { EventRepository } from "@/domain/event/event.repository";
@@ -31,15 +31,15 @@ export class EventService {
       capacity: input.capacity,
     });
     await this.events.save(event);
-    return toEventDto(event);
+    return EventDto.fromDomain(event);
   }
 
   async get(id: string): Promise<EventDto> {
-    return toEventDto(await this.load(id));
+    return EventDto.fromDomain(await this.load(id));
   }
 
   async list(): Promise<EventDto[]> {
-    return (await this.events.list()).map(toEventDto);
+    return (await this.events.list()).map((e) => EventDto.fromDomain(e));
   }
 
   async publish(id: string): Promise<EventDto> {
@@ -47,7 +47,7 @@ export class EventService {
     event.publish();
     await this.events.save(event);
     await this.bus.publish(event.pullEvents()); // -> event.published on Kafka
-    return toEventDto(event);
+    return EventDto.fromDomain(event);
   }
 
   async update(
@@ -64,14 +64,14 @@ export class EventService {
     await this.events.save(event);
     // event.updated -> worker recomputes derived fields in the backend.
     await this.bus.publish(event.pullEvents());
-    return toEventDto(event);
+    return EventDto.fromDomain(event);
   }
 
   async cancel(id: string): Promise<EventDto> {
     const event = await this.load(id);
     event.cancel();
     await this.events.save(event);
-    return toEventDto(event);
+    return EventDto.fromDomain(event);
   }
 
   async delete(id: string): Promise<void> {

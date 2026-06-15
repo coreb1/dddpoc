@@ -16,8 +16,8 @@ type UserRow = InferSelectModel<typeof users>;
 type EventRow = InferSelectModel<typeof events>;
 type TicketRow = InferSelectModel<typeof tickets>;
 
-export const UserMapper = {
-  toDomain(row: UserRow): User {
+export class UserMapper {
+  static toDomain(row: UserRow): User {
     return User.rehydrate({
       id: row.id,
       name: row.name,
@@ -26,8 +26,9 @@ export const UserMapper = {
       status: row.status,
       createdAt: row.createdAt,
     });
-  },
-  toRow(user: User): UserRow {
+  }
+
+  static toRow(user: User): UserRow {
     return {
       id: user.id,
       name: user.name,
@@ -36,11 +37,11 @@ export const UserMapper = {
       status: user.status,
       createdAt: user.createdAt,
     };
-  },
-};
+  }
+}
 
-export const EventMapper = {
-  toDomain(row: EventRow): Event {
+export class EventMapper {
+  static toDomain(row: EventRow): Event {
     return Event.rehydrate({
       id: row.id,
       title: row.title,
@@ -51,8 +52,9 @@ export const EventMapper = {
       capacity: row.capacity,
       createdAt: row.createdAt,
     });
-  },
-  toRow(event: Event): EventRow {
+  }
+
+  static toRow(event: Event): EventRow {
     return {
       id: event.id,
       title: event.title,
@@ -63,11 +65,11 @@ export const EventMapper = {
       capacity: event.capacity,
       createdAt: event.createdAt,
     };
-  },
-};
+  }
+}
 
-export const TicketMapper = {
-  toDomain(row: TicketRow): Ticket {
+export class TicketMapper {
+  static toDomain(row: TicketRow): Ticket {
     return Ticket.rehydrate({
       id: row.id,
       eventId: row.eventId,
@@ -77,8 +79,9 @@ export const TicketMapper = {
       validUntil: row.validUntil,
       createdAt: row.createdAt,
     });
-  },
-  toRow(ticket: Ticket): TicketRow {
+  }
+
+  static toRow(ticket: Ticket): TicketRow {
     return {
       id: ticket.id,
       eventId: ticket.eventId,
@@ -88,5 +91,5 @@ export const TicketMapper = {
       validUntil: ticket.validUntil,
       createdAt: ticket.createdAt,
     };
-  },
-};
+  }
+}

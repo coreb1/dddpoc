@@ -1,32 +1,45 @@
 import "dotenv/config";
-import { startWorkers } from "@/worker/processors";
-import { startKafkaConsumer } from "@/worker/kafka-consumer";
+import { config } from "@/config";
+import { WorkerContainer } from "@/worker/worker-container";
+import { WorkerPool } from "@/worker/worker-pool";
+import { KafkaToBullmqBridge } from "@/worker/kafka-bridge";
 
 /**
- * Worker process entry point (`pnpm worker`). Runs OUTSIDE Next.js: it owns the
- * Kafka consumer + BullMQ workers. Keep it separate from the web process so
- * background work doesn't share a request lifecycle.
+ * Worker process (`pnpm worker`). Runs OUTSIDE Next.js: it owns the Kafka
+ * consumer + BullMQ workers, so background work doesn't share a request
+ * lifecycle. The single top-level call at the bottom is the process entrypoint.
  */
-async function main() {
-  console.log(`[worker] starting (persistence=${process.env.PERSISTENCE ?? "sql"})`);
+class WorkerApplication {
+  private readonly pool: WorkerPool;
+  private readonly bridge: KafkaToBullmqBridge;
 
-  const workers = startWorkers();
-  const consumer = await startKafkaConsumer();
+  constructor() {
+    const container = new WorkerContainer();
+    this.pool = new WorkerPool(container.routes);
+    this.bridge = new KafkaToBullmqBridge(container.routes);
+  }
 
-  const shutdown = async (signal: string) => {
-    console.log(`\n[worker] ${signal} received — shutting down...`);
-    await consumer.disconnect().catch(() => undefined);
-    await Promise.all(workers.map((w) => w.close().catch(() => undefined)));
-    process.exit(0);
-  };
+  async start(): Promise<void> {
+    console.log(`[worker] starting (persistence=${config.persistence})`);
+    this.pool.start();
+    await this.bridge.start();
+    this.registerShutdown();
+    console.log("[worker] ready ✅");
+  }
 
-  process.on("SIGINT", () => void shutdown("SIGINT"));
-  process.on("SIGTERM", () => void shutdown("SIGTERM"));
-
-  console.log("[worker] ready ✅");
+  private registerShutdown(): void {
+    const shutdown = async (signal: string) => {
+      console.log(`\n[worker] ${signal} received — shutting down...`);
+      await this.bridge.stop();
+      await this.pool.stop();
+      process.exit(0);
+    };
+    process.on("SIGINT", () => void shutdown("SIGINT"));
+    process.on("SIGTERM", () => void shutdown("SIGTERM"));
+  }
 }
 
-main().catch((err) => {
+new WorkerApplication().start().catch((err) => {
   console.error("[worker] fatal", err);
   process.exit(1);
 });

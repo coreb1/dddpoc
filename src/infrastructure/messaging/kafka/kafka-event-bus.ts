@@ -1,7 +1,7 @@
 import type { Producer } from "kafkajs";
 import type { EventBus } from "@/application/ports/event-bus";
 import type { DomainEvent } from "@/domain/shared/domain-event";
-import { getKafka, topicForEvent } from "@/infrastructure/messaging/kafka/kafka-client";
+import { KafkaConnection, Topics } from "@/infrastructure/messaging/kafka/kafka-client";
 
 /**
  * Kafka implementation of the EventBus port. Domain events are serialized to
@@ -18,7 +18,7 @@ export class KafkaEventBus implements EventBus {
   private async ensureConnected(): Promise<Producer> {
     if (this.producer) return this.producer;
     if (!this.connecting) {
-      const producer = getKafka().producer();
+      const producer = KafkaConnection.getClient().producer();
       this.connecting = producer.connect().then(() => {
         this.producer = producer;
       });
@@ -33,7 +33,7 @@ export class KafkaEventBus implements EventBus {
 
     for (const event of events) {
       await producer.send({
-        topic: topicForEvent(event.name),
+        topic: Topics.forEvent(event.name),
         messages: [{ key: event.aggregateId, value: JSON.stringify(event) }],
       });
       console.log(`[kafka] produced ${event.name} (aggregate=${event.aggregateId})`);

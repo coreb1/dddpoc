@@ -1,11 +1,10 @@
-import { getContainer } from "@/composition/container";
-import { handle } from "@/interface/http";
+import { EventController } from "@/interface/controllers/event.controller";
 
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function POST(_req: Request, { params }: Params) {
-  const { id } = await params;
-  return handle(() => getContainer().events.cancel(id));
-}
+const controller = new EventController();
+
+export const POST = async (_req: Request, { params }: Params) =>
+  controller.cancel((await params).id);

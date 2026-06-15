@@ -1,16 +1,12 @@
-import { getContainer } from "@/composition/container";
-import { handle } from "@/interface/http";
+import { TicketController } from "@/interface/controllers/ticket.controller";
 
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function GET(_req: Request, { params }: Params) {
-  const { id } = await params;
-  return handle(() => getContainer().tickets.get(id));
-}
+const controller = new TicketController();
 
-export async function DELETE(_req: Request, { params }: Params) {
-  const { id } = await params;
-  return handle(() => getContainer().tickets.delete(id));
-}
+export const GET = async (_req: Request, { params }: Params) =>
+  controller.get((await params).id);
+export const DELETE = async (_req: Request, { params }: Params) =>
+  controller.delete((await params).id);

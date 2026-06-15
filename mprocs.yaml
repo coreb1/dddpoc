@@ -1,0 +1,9 @@
+# Run the two long-lived processes side by side:  mprocs
+# (bring up Kafka + Redis first with `pnpm infra:up`)
+procs:
+  web:
+    shell: pnpm dev
+    # Next.js API on http://localhost:3000
+  worker:
+    shell: pnpm worker
+    # Kafka consumer + BullMQ workers

@@ -1,9 +1,9 @@
 import { AggregateRoot } from "@/domain/shared/aggregate-root";
 import { InvariantViolationError } from "@/domain/shared/errors";
-import { newId } from "@/domain/shared/id";
+import { IdGenerator } from "@/domain/shared/id";
 import { Email } from "@/domain/shared/value-objects/email";
 import { PhoneNumber } from "@/domain/shared/value-objects/phone-number";
-import { userRegistered } from "@/domain/user/user.events";
+import { UserRegistered } from "@/domain/user/user.events";
 
 export type UserStatus = "active" | "disabled";
 
@@ -44,7 +44,7 @@ export class User extends AggregateRoot<string> {
     }
 
     const user = new User({
-      id: newId(),
+      id: IdGenerator.generate(),
       name,
       email: Email.create(input.email),
       phone: PhoneNumber.create(input.phone),
@@ -53,7 +53,7 @@ export class User extends AggregateRoot<string> {
     });
 
     user.record(
-      userRegistered({
+      new UserRegistered({
         userId: user.id,
         email: user.props.email.value,
         name: user.props.name,

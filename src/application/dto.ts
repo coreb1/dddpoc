@@ -7,78 +7,87 @@ import type { Ticket } from "@/domain/ticket/ticket.entity";
  * domain stays an implementation detail and we control exactly what leaks out
  * over HTTP. `isDisabled`/`isPublished`/`isValid` are surfaced as derived flags
  * straight from the entity's behavior methods.
+ *
+ * Each DTO is a class with a `fromDomain` factory (assembler pattern). Class
+ * instances serialize to JSON via their public fields.
  */
 
-export interface UserDto {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  status: string;
-  isDisabled: boolean;
-  createdAt: string;
+export class UserDto {
+  private constructor(
+    public readonly id: string,
+    public readonly name: string,
+    public readonly email: string,
+    public readonly phone: string,
+    public readonly status: string,
+    public readonly isDisabled: boolean,
+    public readonly createdAt: string,
+  ) {}
+
+  static fromDomain(u: User): UserDto {
+    return new UserDto(
+      u.id,
+      u.name,
+      u.email.value,
+      u.phone.value,
+      u.status,
+      u.isDisabled(),
+      u.createdAt.toISOString(),
+    );
+  }
 }
 
-export interface EventDto {
-  id: string;
-  title: string;
-  description: string;
-  organizerId: string;
-  status: string;
-  isPublished: boolean;
-  canSellTickets: boolean;
-  startsAt: string;
-  capacity: number;
-  createdAt: string;
+export class EventDto {
+  private constructor(
+    public readonly id: string,
+    public readonly title: string,
+    public readonly description: string,
+    public readonly organizerId: string,
+    public readonly status: string,
+    public readonly isPublished: boolean,
+    public readonly canSellTickets: boolean,
+    public readonly startsAt: string,
+    public readonly capacity: number,
+    public readonly createdAt: string,
+  ) {}
+
+  static fromDomain(e: Event): EventDto {
+    return new EventDto(
+      e.id,
+      e.title,
+      e.description,
+      e.organizerId,
+      e.status,
+      e.isPublished(),
+      e.canSellTickets(),
+      e.startsAt.toISOString(),
+      e.capacity,
+      e.createdAt.toISOString(),
+    );
+  }
 }
 
-export interface TicketDto {
-  id: string;
-  eventId: string;
-  ownerId: string;
-  status: string;
-  isValid: boolean;
-  priceCents: number;
-  validUntil: string;
-  createdAt: string;
-}
+export class TicketDto {
+  private constructor(
+    public readonly id: string,
+    public readonly eventId: string,
+    public readonly ownerId: string,
+    public readonly status: string,
+    public readonly isValid: boolean,
+    public readonly priceCents: number,
+    public readonly validUntil: string,
+    public readonly createdAt: string,
+  ) {}
 
-export function toUserDto(u: User): UserDto {
-  return {
-    id: u.id,
-    name: u.name,
-    email: u.email.value,
-    phone: u.phone.value,
-    status: u.status,
-    isDisabled: u.isDisabled(),
-    createdAt: u.createdAt.toISOString(),
-  };
-}
-
-export function toEventDto(e: Event): EventDto {
-  return {
-    id: e.id,
-    title: e.title,
-    description: e.description,
-    organizerId: e.organizerId,
-    status: e.status,
-    isPublished: e.isPublished(),
-    canSellTickets: e.canSellTickets(),
-    startsAt: e.startsAt.toISOString(),
-    capacity: e.capacity,
-    createdAt: e.createdAt.toISOString(),
-  };
-}
-
-export function toTicketDto(t: Ticket): TicketDto {
-  return {
-    id: t.id,
-    eventId: t.eventId,
-    ownerId: t.ownerId,
-    status: t.status,
-    isValid: t.isValid(),
-    priceCents: t.priceCents,
-    validUntil: t.validUntil.toISOString(),
-    createdAt: t.createdAt.toISOString(),
-  };
+  static fromDomain(t: Ticket): TicketDto {
+    return new TicketDto(
+      t.id,
+      t.eventId,
+      t.ownerId,
+      t.status,
+      t.isValid(),
+      t.priceCents,
+      t.validUntil.toISOString(),
+      t.createdAt.toISOString(),
+    );
+  }
 }

@@ -1,6 +1,6 @@
 import type { ExternalUserApi } from "@/application/ports/external-user-api";
 import { CircuitBreaker } from "@/infrastructure/resilience/circuit-breaker";
-import { delay, maybeFail } from "@/infrastructure/external/flaky";
+import { FaultInjector } from "@/infrastructure/external/fault-injector";
 
 /**
  * Mock adapter for the ExternalUserApi port. In a real system this would be an
@@ -10,11 +10,13 @@ import { delay, maybeFail } from "@/infrastructure/external/flaky";
  * has failed enough times in a row, we fail fast instead of waiting on it.
  */
 export class HttpUserApi implements ExternalUserApi {
-  private breaker = new CircuitBreaker({
+  private readonly breaker = new CircuitBreaker({
     name: "external-user-api",
     failureThreshold: 3,
     resetTimeoutMs: 10_000,
   });
+
+  constructor(private readonly faults: FaultInjector = new FaultInjector()) {}
 
   async syncUser(input: {
     userId: string;
@@ -23,8 +25,8 @@ export class HttpUserApi implements ExternalUserApi {
   }): Promise<{ externalId: string }> {
     return this.breaker.execute(async () => {
       console.log(`[external-api] POST /users (email=${input.email})`);
-      await delay(150);
-      maybeFail("external-user-api.syncUser");
+      await this.faults.delay(150);
+      this.faults.maybeFail("external-user-api.syncUser");
       return { externalId: `ext_${input.userId.slice(0, 8)}` };
     });
   }

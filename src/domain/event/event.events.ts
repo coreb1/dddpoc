@@ -1,7 +1,4 @@
-import { makeEvent, type DomainEvent } from "@/domain/shared/domain-event";
-
-export const EVENT_PUBLISHED = "event.published";
-export const EVENT_UPDATED = "event.updated";
+import { DomainEvent } from "@/domain/shared/domain-event";
 
 export interface EventPublishedPayload {
   eventId: string;
@@ -15,13 +12,18 @@ export interface EventUpdatedPayload {
   changedFields: string[];
 }
 
-export type EventPublished = DomainEvent<EventPublishedPayload>;
-export type EventUpdated = DomainEvent<EventUpdatedPayload>;
+export class EventPublished extends DomainEvent<EventPublishedPayload> {
+  static readonly NAME = "event.published";
 
-export function eventPublished(p: EventPublishedPayload): EventPublished {
-  return makeEvent(EVENT_PUBLISHED, p.eventId, p);
+  constructor(payload: EventPublishedPayload) {
+    super(EventPublished.NAME, payload.eventId, payload);
+  }
 }
 
-export function eventUpdated(p: EventUpdatedPayload): EventUpdated {
-  return makeEvent(EVENT_UPDATED, p.eventId, p);
+export class EventUpdated extends DomainEvent<EventUpdatedPayload> {
+  static readonly NAME = "event.updated";
+
+  constructor(payload: EventUpdatedPayload) {
+    super(EventUpdated.NAME, payload.eventId, payload);
+  }
 }

@@ -40,8 +40,8 @@ export interface TicketRecord {
   createdAt: string;
 }
 
-export const UserJsonMapper = {
-  toRecord(u: User): UserRecord {
+export class UserJsonMapper {
+  static toRecord(u: User): UserRecord {
     return {
       id: u.id,
       name: u.name,
@@ -50,8 +50,9 @@ export const UserJsonMapper = {
       status: u.status,
       createdAt: u.createdAt.toISOString(),
     };
-  },
-  toDomain(r: UserRecord): User {
+  }
+
+  static toDomain(r: UserRecord): User {
     return User.rehydrate({
       id: r.id,
       name: r.name,
@@ -60,11 +61,11 @@ export const UserJsonMapper = {
       status: r.status,
       createdAt: new Date(r.createdAt),
     });
-  },
-};
+  }
+}
 
-export const EventJsonMapper = {
-  toRecord(e: Event): EventRecord {
+export class EventJsonMapper {
+  static toRecord(e: Event): EventRecord {
     return {
       id: e.id,
       title: e.title,
@@ -75,8 +76,9 @@ export const EventJsonMapper = {
       capacity: e.capacity,
       createdAt: e.createdAt.toISOString(),
     };
-  },
-  toDomain(r: EventRecord): Event {
+  }
+
+  static toDomain(r: EventRecord): Event {
     return Event.rehydrate({
       id: r.id,
       title: r.title,
@@ -87,11 +89,11 @@ export const EventJsonMapper = {
       capacity: r.capacity,
       createdAt: new Date(r.createdAt),
     });
-  },
-};
+  }
+}
 
-export const TicketJsonMapper = {
-  toRecord(t: Ticket): TicketRecord {
+export class TicketJsonMapper {
+  static toRecord(t: Ticket): TicketRecord {
     return {
       id: t.id,
       eventId: t.eventId,
@@ -101,8 +103,9 @@ export const TicketJsonMapper = {
       validUntil: t.validUntil.toISOString(),
       createdAt: t.createdAt.toISOString(),
     };
-  },
-  toDomain(r: TicketRecord): Ticket {
+  }
+
+  static toDomain(r: TicketRecord): Ticket {
     return Ticket.rehydrate({
       id: r.id,
       eventId: r.eventId,
@@ -112,5 +115,5 @@ export const TicketJsonMapper = {
       validUntil: new Date(r.validUntil),
       createdAt: new Date(r.createdAt),
     });
-  },
-};
+  }
+}

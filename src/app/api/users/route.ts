@@ -1,22 +1,8 @@
-import { z } from "zod";
-import { getContainer } from "@/composition/container";
-import { handle, parseBody } from "@/interface/http";
+import { UserController } from "@/interface/controllers/user.controller";
 
 export const dynamic = "force-dynamic";
 
-const CreateUser = z.object({
-  name: z.string().min(2, "name must be at least 2 characters"),
-  email: z.string().email("invalid email"),
-  phone: z.string().min(8, "phone is too short"),
-});
+const controller = new UserController();
 
-export async function GET() {
-  return handle(() => getContainer().users.list());
-}
-
-export async function POST(req: Request) {
-  return handle(async () => {
-    const body = await parseBody(req, CreateUser);
-    return getContainer().users.register(body);
-  });
-}
+export const GET = () => controller.list();
+export const POST = (req: Request) => controller.create(req);

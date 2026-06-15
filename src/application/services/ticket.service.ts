@@ -1,5 +1,5 @@
 import type { EventBus } from "@/application/ports/event-bus";
-import { toTicketDto, type TicketDto } from "@/application/dto";
+import { TicketDto } from "@/application/dto";
 import { InvariantViolationError, NotFoundError } from "@/domain/shared/errors";
 import { Ticket } from "@/domain/ticket/ticket.entity";
 import type { TicketRepository } from "@/domain/ticket/ticket.repository";
@@ -48,33 +48,33 @@ export class TicketService {
     await this.tickets.save(ticket);
     // ticket.issued -> worker generates the PDF (retry + circuit breaker).
     await this.bus.publish(ticket.pullEvents());
-    return toTicketDto(ticket);
+    return TicketDto.fromDomain(ticket);
   }
 
   async get(id: string): Promise<TicketDto> {
-    return toTicketDto(await this.load(id));
+    return TicketDto.fromDomain(await this.load(id));
   }
 
   async list(): Promise<TicketDto[]> {
-    return (await this.tickets.list()).map(toTicketDto);
+    return (await this.tickets.list()).map((t) => TicketDto.fromDomain(t));
   }
 
   async listByEvent(eventId: string): Promise<TicketDto[]> {
-    return (await this.tickets.listByEvent(eventId)).map(toTicketDto);
+    return (await this.tickets.listByEvent(eventId)).map((t) => TicketDto.fromDomain(t));
   }
 
   async use(id: string): Promise<TicketDto> {
     const ticket = await this.load(id);
     ticket.use();
     await this.tickets.save(ticket);
-    return toTicketDto(ticket);
+    return TicketDto.fromDomain(ticket);
   }
 
   async refund(id: string): Promise<TicketDto> {
     const ticket = await this.load(id);
     ticket.refund();
     await this.tickets.save(ticket);
-    return toTicketDto(ticket);
+    return TicketDto.fromDomain(ticket);
   }
 
   async delete(id: string): Promise<void> {

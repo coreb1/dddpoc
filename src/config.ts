@@ -1,33 +1,43 @@
 /**
- * Central configuration. The single most important knob for the demo is
- * `PERSISTENCE`, which decides whether repositories talk to Postgres (Drizzle)
- * or write plain JSON files to disk — see infrastructure/persistence/factory.ts.
+ * Central configuration, exposed as a single `config` instance. The most
+ * important knob for the demo is `persistence`, which decides whether
+ * repositories talk to Postgres (Drizzle) or write JSON files to disk —
+ * see infrastructure/persistence/factory.ts.
  */
 
 export type PersistenceMode = "sql" | "json";
 
-function parsePersistence(value: string | undefined): PersistenceMode {
-  if (value === "json") return "json";
-  return "sql"; // default
+export interface KafkaConfig {
+  brokers: string[];
+  clientId: string;
 }
 
-export const config = {
-  persistence: parsePersistence(process.env.PERSISTENCE),
+class AppConfig {
+  readonly persistence: PersistenceMode;
+  readonly databaseUrl: string;
+  readonly jsonDataDir: string;
+  readonly kafka: KafkaConfig;
+  readonly redisUrl: string;
+  readonly externalApiFailureRate: number;
+  readonly pdfOutputDir: string;
 
-  databaseUrl:
-    process.env.DATABASE_URL ??
-    "postgres://postgres:postgres@localhost:5432/dddpoc",
+  constructor(env: NodeJS.ProcessEnv) {
+    this.persistence = AppConfig.parsePersistence(env.PERSISTENCE);
+    this.databaseUrl =
+      env.DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/dddpoc";
+    this.jsonDataDir = env.JSON_DATA_DIR ?? "./.data";
+    this.kafka = {
+      brokers: (env.KAFKA_BROKERS ?? "localhost:9092").split(","),
+      clientId: env.KAFKA_CLIENT_ID ?? "dddpoc",
+    };
+    this.redisUrl = env.REDIS_URL ?? "redis://localhost:6379";
+    this.externalApiFailureRate = Number(env.EXTERNAL_API_FAILURE_RATE ?? "0.4");
+    this.pdfOutputDir = env.PDF_OUTPUT_DIR ?? "./storage/pdfs";
+  }
 
-  jsonDataDir: process.env.JSON_DATA_DIR ?? "./.data",
+  private static parsePersistence(value: string | undefined): PersistenceMode {
+    return value === "json" ? "json" : "sql";
+  }
+}
 
-  kafka: {
-    brokers: (process.env.KAFKA_BROKERS ?? "localhost:9092").split(","),
-    clientId: process.env.KAFKA_CLIENT_ID ?? "dddpoc",
-  },
-
-  redisUrl: process.env.REDIS_URL ?? "redis://localhost:6379",
-
-  externalApiFailureRate: Number(process.env.EXTERNAL_API_FAILURE_RATE ?? "0.4"),
-
-  pdfOutputDir: process.env.PDF_OUTPUT_DIR ?? "./storage/pdfs",
-} as const;
+export const config = new AppConfig(process.env);

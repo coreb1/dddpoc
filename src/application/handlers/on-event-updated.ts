@@ -1,3 +1,4 @@
+import type { EventHandler } from "@/application/handlers/event-handler";
 import type { EventRepository } from "@/domain/event/event.repository";
 import type { EventUpdatedPayload } from "@/domain/event/event.events";
 
@@ -8,9 +9,11 @@ import type { EventUpdatedPayload } from "@/domain/event/event.events";
  * aggregate and logging which fields changed — the point is the *round trip*:
  *   API write -> Kafka -> worker -> backend recompute.
  */
-export function makeOnEventUpdated(deps: { events: EventRepository }) {
-  return async function onEventUpdated(payload: EventUpdatedPayload): Promise<void> {
-    const event = await deps.events.findById(payload.eventId);
+export class RecomputeOnEventUpdated implements EventHandler<EventUpdatedPayload> {
+  constructor(private readonly events: EventRepository) {}
+
+  async handle(payload: EventUpdatedPayload): Promise<void> {
+    const event = await this.events.findById(payload.eventId);
     if (!event) {
       console.warn(`[handler] event ${payload.eventId} vanished before recompute`);
       return;
@@ -19,5 +22,5 @@ export function makeOnEventUpdated(deps: { events: EventRepository }) {
       `[handler] recomputed derived data for event ${payload.eventId} ` +
         `(changed: ${payload.changedFields.join(", ")})`,
     );
-  };
+  }
 }

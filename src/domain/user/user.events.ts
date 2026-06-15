@@ -1,6 +1,4 @@
-import { makeEvent, type DomainEvent } from "@/domain/shared/domain-event";
-
-export const USER_REGISTERED = "user.registered";
+import { DomainEvent } from "@/domain/shared/domain-event";
 
 export interface UserRegisteredPayload {
   userId: string;
@@ -8,8 +6,11 @@ export interface UserRegisteredPayload {
   name: string;
 }
 
-export type UserRegistered = DomainEvent<UserRegisteredPayload>;
+/** Emitted when a brand-new user is registered. */
+export class UserRegistered extends DomainEvent<UserRegisteredPayload> {
+  static readonly NAME = "user.registered";
 
-export function userRegistered(p: UserRegisteredPayload): UserRegistered {
-  return makeEvent(USER_REGISTERED, p.userId, p);
+  constructor(payload: UserRegisteredPayload) {
+    super(UserRegistered.NAME, payload.userId, payload);
+  }
 }

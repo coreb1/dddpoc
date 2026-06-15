@@ -11,6 +11,7 @@ import { JsonUserRepository } from "@/infrastructure/persistence/json/user.repos
 import { JsonEventRepository } from "@/infrastructure/persistence/json/event.repository.json";
 import { JsonTicketRepository } from "@/infrastructure/persistence/json/ticket.repository.json";
 
+/** The bundle of repositories every use case depends on. */
 export interface Repositories {
   users: UserRepository;
   events: EventRepository;
@@ -18,27 +19,29 @@ export interface Repositories {
 }
 
 /**
- * THE swap point. Reads `config.persistence` ("sql" | "json") and returns a
+ * THE swap point. Reads `config.persistence` ("sql" | "json") and builds a
  * matching set of repository implementations. Everything above this line —
  * services, domain, HTTP routes — is completely unaware of which one it got.
  *
  * Want a third backend (Mongo, in-memory, DynamoDB)? Implement the three ports
  * and add one branch here. Nothing else changes.
  */
-export function createRepositories(): Repositories {
-  switch (config.persistence) {
-    case "json":
-      return {
-        users: new JsonUserRepository(),
-        events: new JsonEventRepository(),
-        tickets: new JsonTicketRepository(),
-      };
-    case "sql":
-    default:
-      return {
-        users: new SqlUserRepository(),
-        events: new SqlEventRepository(),
-        tickets: new SqlTicketRepository(),
-      };
+export class RepositoryFactory {
+  create(): Repositories {
+    switch (config.persistence) {
+      case "json":
+        return {
+          users: new JsonUserRepository(),
+          events: new JsonEventRepository(),
+          tickets: new JsonTicketRepository(),
+        };
+      case "sql":
+      default:
+        return {
+          users: new SqlUserRepository(),
+          events: new SqlEventRepository(),
+          tickets: new SqlTicketRepository(),
+        };
+    }
   }
 }

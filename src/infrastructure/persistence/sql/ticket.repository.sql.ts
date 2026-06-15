@@ -1,12 +1,12 @@
 import { count, eq } from "drizzle-orm";
 import type { TicketRepository } from "@/domain/ticket/ticket.repository";
 import type { Ticket } from "@/domain/ticket/ticket.entity";
-import { getDb } from "@/infrastructure/persistence/sql/db";
+import { SqlDatabase } from "@/infrastructure/persistence/sql/db";
 import { tickets } from "@/infrastructure/persistence/sql/schema";
 import { TicketMapper } from "@/infrastructure/persistence/sql/mappers";
 
 export class SqlTicketRepository implements TicketRepository {
-  private db = getDb();
+  private db = SqlDatabase.getClient();
 
   async save(ticket: Ticket): Promise<void> {
     const row = TicketMapper.toRow(ticket);

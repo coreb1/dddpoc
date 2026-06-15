@@ -1,7 +1,7 @@
 import { AggregateRoot } from "@/domain/shared/aggregate-root";
 import { InvariantViolationError } from "@/domain/shared/errors";
-import { newId } from "@/domain/shared/id";
-import { eventPublished, eventUpdated } from "@/domain/event/event.events";
+import { IdGenerator } from "@/domain/shared/id";
+import { EventPublished, EventUpdated } from "@/domain/event/event.events";
 
 export type EventStatus = "draft" | "published" | "cancelled";
 
@@ -40,7 +40,7 @@ export class Event extends AggregateRoot<string> {
       throw new InvariantViolationError("Event capacity must be positive");
     }
     return new Event({
-      id: newId(),
+      id: IdGenerator.generate(),
       title: input.title.trim(),
       description: input.description.trim(),
       organizerId: input.organizerId,
@@ -81,7 +81,7 @@ export class Event extends AggregateRoot<string> {
     }
     this.props.status = "published";
     this.record(
-      eventPublished({
+      new EventPublished({
         eventId: this.id,
         title: this.props.title,
         startsAt: this.props.startsAt.toISOString(),
@@ -129,7 +129,7 @@ export class Event extends AggregateRoot<string> {
     }
 
     if (changed.length > 0) {
-      this.record(eventUpdated({ eventId: this.id, changedFields: changed }));
+      this.record(new EventUpdated({ eventId: this.id, changedFields: changed }));
     }
   }
 

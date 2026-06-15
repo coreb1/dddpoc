@@ -1,34 +1,38 @@
 import { Queue, type JobsOptions } from "bullmq";
-import { getRedis } from "@/infrastructure/messaging/bullmq/connection";
+import { RedisConnection } from "@/infrastructure/messaging/bullmq/connection";
 
 /**
  * One BullMQ queue per side-effect. This is the "job broker" half of the
  * bridge: Kafka carries the *event*, BullMQ owns *durable execution* of the
  * resulting work — persistence in Redis, retries with backoff, dead jobs.
  */
-export const QUEUE_NAMES = {
-  userSync: "user-sync",
-  eventRecompute: "event-recompute",
-  pdfGenerate: "pdf-generate",
-} as const;
+export enum QueueName {
+  UserSync = "user-sync",
+  EventRecompute = "event-recompute",
+  PdfGenerate = "pdf-generate",
+}
 
-export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
+/** Builds and caches a Queue per name, applying the shared retry policy. */
+export class QueueRegistry {
+  /** Default retry policy applied to every enqueued job. */
+  static readonly DEFAULT_JOB_OPTS: JobsOptions = {
+    attempts: 5,
+    backoff: { type: "exponential", delay: 1_000 }, // 1s, 2s, 4s, 8s, ...
+    removeOnComplete: 1_000,
+    removeOnFail: 5_000,
+  };
 
-/** Default retry policy applied to every enqueued job. */
-export const DEFAULT_JOB_OPTS: JobsOptions = {
-  attempts: 5,
-  backoff: { type: "exponential", delay: 1_000 }, // 1s, 2s, 4s, 8s, ...
-  removeOnComplete: 1_000,
-  removeOnFail: 5_000,
-};
+  private static readonly queues = new Map<QueueName, Queue>();
 
-const queues = new Map<QueueName, Queue>();
-
-export function getQueue(name: QueueName): Queue {
-  let q = queues.get(name);
-  if (!q) {
-    q = new Queue(name, { connection: getRedis(), defaultJobOptions: DEFAULT_JOB_OPTS });
-    queues.set(name, q);
+  static get(name: QueueName): Queue {
+    let queue = QueueRegistry.queues.get(name);
+    if (!queue) {
+      queue = new Queue(name, {
+        connection: RedisConnection.getClient(),
+        defaultJobOptions: QueueRegistry.DEFAULT_JOB_OPTS,
+      });
+      QueueRegistry.queues.set(name, queue);
+    }
+    return queue;
   }
-  return q;
 }

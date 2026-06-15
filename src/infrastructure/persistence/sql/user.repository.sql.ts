@@ -1,13 +1,13 @@
 import { eq } from "drizzle-orm";
 import type { UserRepository } from "@/domain/user/user.repository";
 import type { User } from "@/domain/user/user.entity";
-import { getDb } from "@/infrastructure/persistence/sql/db";
+import { SqlDatabase } from "@/infrastructure/persistence/sql/db";
 import { users } from "@/infrastructure/persistence/sql/schema";
 import { UserMapper } from "@/infrastructure/persistence/sql/mappers";
 
 /** Drizzle/Postgres implementation of the UserRepository port. */
 export class SqlUserRepository implements UserRepository {
-  private db = getDb();
+  private db = SqlDatabase.getClient();
 
   async save(user: User): Promise<void> {
     const row = UserMapper.toRow(user);

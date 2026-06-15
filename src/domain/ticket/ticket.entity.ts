@@ -1,7 +1,7 @@
 import { AggregateRoot } from "@/domain/shared/aggregate-root";
 import { InvariantViolationError } from "@/domain/shared/errors";
-import { newId } from "@/domain/shared/id";
-import { ticketIssued } from "@/domain/ticket/ticket.events";
+import { IdGenerator } from "@/domain/shared/id";
+import { TicketIssued } from "@/domain/ticket/ticket.events";
 
 export type TicketStatus = "issued" | "used" | "refunded";
 
@@ -37,7 +37,7 @@ export class Ticket extends AggregateRoot<string> {
       throw new InvariantViolationError("Ticket price cannot be negative");
     }
     const ticket = new Ticket({
-      id: newId(),
+      id: IdGenerator.generate(),
       eventId: input.eventId,
       ownerId: input.ownerId,
       status: "issued",
@@ -46,7 +46,7 @@ export class Ticket extends AggregateRoot<string> {
       createdAt: new Date(),
     });
     ticket.record(
-      ticketIssued({
+      new TicketIssued({
         ticketId: ticket.id,
         eventId: ticket.props.eventId,
         ownerId: ticket.props.ownerId,
