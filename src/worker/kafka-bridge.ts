@@ -24,7 +24,11 @@ export class KafkaToBullmqBridge {
     await consumer.connect();
 
     for (const route of this.routes) {
-      await consumer.subscribe({ topic: Topics.forEvent(route.eventName), fromBeginning: false });
+      // fromBeginning: true so the worker processes messages already in the
+      // topic (produced before it joined) — friendlier for a demo, and safe
+      // because the bridge dedupes by jobId. Note: this only applies until the
+      // group has committed offsets; afterwards it resumes from the commit.
+      await consumer.subscribe({ topic: Topics.forEvent(route.eventName), fromBeginning: true });
     }
 
     await consumer.run({
@@ -34,12 +38,19 @@ export class KafkaToBullmqBridge {
         const queue = this.queueByEvent.get(event.name);
         if (!queue) return;
 
-        // jobId = aggregateId makes re-delivery idempotent: the same Kafka
-        // message won't enqueue a duplicate job.
-        await QueueRegistry.get(queue).add(event.name, event.payload, {
-          jobId: `${event.name}:${event.aggregateId}`,
-        });
-        console.log(`[bridge] ${topic} -> queued '${queue}' job for ${event.aggregateId}`);
+        try {
+          // jobId makes re-delivery idempotent: the same Kafka message won't
+          // enqueue a duplicate job. Note: BullMQ custom ids cannot contain ':'.
+          await QueueRegistry.get(queue).add(event.name, event.payload, {
+            jobId: `${event.name}__${event.aggregateId}`,
+          });
+          console.log(`[bridge] ${topic} -> queued '${queue}' job for ${event.aggregateId}`);
+        } catch (err) {
+          // Surface the real cause (kafkajs logLevel is NOTHING and would hide
+          // it). Rethrow so the offset is not committed and Kafka redelivers.
+          console.error(`[bridge] enqueue FAILED for ${event.name} @ offset ${message.offset}:`, err);
+          throw err;
+        }
       },
     });
 
