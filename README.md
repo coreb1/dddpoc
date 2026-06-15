@@ -102,6 +102,8 @@ curl -sX POST localhost:3000/api/users -H 'content-type: application/json' \
 
 Then publish an event (`POST /api/events`, `POST /api/events/:id/publish`) and issue a ticket (`POST /api/tickets`) → a stub PDF appears in `./storage/pdfs/`.
 
+Prefer a GUI? Import [`postman/dddpoc.postman_collection.json`](postman/dddpoc.postman_collection.json) — it chains the IDs automatically so you can run the whole happy path (create user → event → publish → issue ticket → use/refund) in order. See [`postman/README.md`](postman/README.md).
+
 | Command | What |
 | --- | --- |
 | `mprocs` | API + worker together |
