@@ -30,7 +30,7 @@ class AppConfig {
       brokers: (env.KAFKA_BROKERS ?? "localhost:9092").split(","),
       clientId: env.KAFKA_CLIENT_ID ?? "dddpoc",
     };
-    this.redisUrl = env.REDIS_URL ?? "redis://localhost:6379";
+    this.redisUrl = env.REDIS_URL ?? "redis://localhost:6380";
     this.externalApiFailureRate = Number(env.EXTERNAL_API_FAILURE_RATE ?? "0.4");
     this.pdfOutputDir = env.PDF_OUTPUT_DIR ?? "./storage/pdfs";
   }
