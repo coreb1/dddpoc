@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+.env
+.env*.local
+*.tsbuildinfo
+next-env.d.ts
+
+# JSON persistence output (demo)
+/.data
+/storage
+
+# generated PDFs (demo)
+/storage/pdfs
