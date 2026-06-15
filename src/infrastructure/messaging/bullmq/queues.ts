@@ -10,6 +10,8 @@ export enum QueueName {
   UserSync = "user-sync",
   EventRecompute = "event-recompute",
   PdfGenerate = "pdf-generate",
+  /** Delayed jobs that fire at an event's endsAt (event-driven scheduling). */
+  EventEnded = "event-ended",
 }
 
 /** Builds and caches a Queue per name, applying the shared retry policy. */

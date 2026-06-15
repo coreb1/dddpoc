@@ -8,6 +8,13 @@
       "when": 1781543068423,
       "tag": "0000_foamy_star_brand",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1781551393118,
+      "tag": "0001_crazy_tiger_shark",
+      "breakpoints": true
     }
   ]
 }

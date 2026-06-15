@@ -69,6 +69,21 @@ HTTP route → Controller → Service → aggregate.record(event) + repo.save()
 
 **Swap persistence** with one env var — `PERSISTENCE=sql` (Drizzle/Postgres) or `json` (writes `./.data/*.json`). Only `RepositoryFactory` reads it; domain, services, controllers, and worker are identical either way.
 
+### Scheduling without cron
+
+An `Event` has an `endsAt`, and we run an "event has ended" action **at** `endsAt` — with no cron and no polling. Kafka has no per-message delay, so the bridge translates the event into a **delayed BullMQ job**:
+
+```
+publish event → event.published (Kafka) → bridge schedules a delayed job
+                                           on the event-ended queue, delay = endsAt − now
+                          … BullMQ holds it …
+   (at endsAt)  → worker runs HandleEventEnded → post-event actions
+```
+
+The job carries a **stable id** (`event-ended__<eventId>`), so editing the schedule re-schedules it: `PATCH /api/events/:id` with a new `endsAt` emits `event.updated` (with `endsAt` in `changedFields`), and the bridge **removes the pending job and re-adds it** with the new delay. A cancelled event is handled defensively — the handler reloads the aggregate and no-ops if it's no longer live. One Kafka event can drive several reactions: `event.updated` both triggers a recompute *and* re-schedules the end job (route fan-out in `Bootstrap.worker()`).
+
+For a watchable demo, create an event with a near-future window (the Postman collection uses `startsAt +2min`, `endsAt +3min`).
+
 ## Testing (`pnpm test`)
 
 DDD makes features cheap to test because business rules live in pure objects and

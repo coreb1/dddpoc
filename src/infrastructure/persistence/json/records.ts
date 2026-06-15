@@ -26,6 +26,7 @@ export interface EventRecord {
   organizerId: string;
   status: EventStatus;
   startsAt: string;
+  endsAt: string;
   capacity: number;
   createdAt: string;
 }
@@ -73,6 +74,7 @@ export class EventJsonMapper {
       organizerId: e.organizerId,
       status: e.status,
       startsAt: e.startsAt.toISOString(),
+      endsAt: e.endsAt.toISOString(),
       capacity: e.capacity,
       createdAt: e.createdAt.toISOString(),
     };
@@ -86,6 +88,7 @@ export class EventJsonMapper {
       organizerId: r.organizerId,
       status: r.status,
       startsAt: new Date(r.startsAt),
+      endsAt: new Date(r.endsAt),
       capacity: r.capacity,
       createdAt: new Date(r.createdAt),
     });

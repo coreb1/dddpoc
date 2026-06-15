@@ -8,6 +8,7 @@ const CreateEventSchema = z.object({
   description: z.string().default(""),
   organizerId: z.string().min(1),
   startsAt: z.string().datetime({ message: "startsAt must be an ISO datetime" }),
+  endsAt: z.string().datetime({ message: "endsAt must be an ISO datetime" }),
   capacity: z.number().int().positive(),
 });
 
@@ -15,6 +16,7 @@ const UpdateEventSchema = z.object({
   title: z.string().min(3).optional(),
   description: z.string().optional(),
   startsAt: z.string().datetime().optional(),
+  endsAt: z.string().datetime().optional(),
   capacity: z.number().int().positive().optional(),
 });
 

@@ -12,6 +12,7 @@ export interface EventProps {
   organizerId: string;
   status: EventStatus;
   startsAt: Date;
+  endsAt: Date;
   capacity: number;
   createdAt: Date;
 }
@@ -31,6 +32,7 @@ export class Event extends AggregateRoot<string> {
     description: string;
     organizerId: string;
     startsAt: Date;
+    endsAt: Date;
     capacity: number;
   }): Event {
     if (input.title.trim().length < 3) {
@@ -39,6 +41,9 @@ export class Event extends AggregateRoot<string> {
     if (input.capacity <= 0) {
       throw new InvariantViolationError("Event capacity must be positive");
     }
+    if (input.endsAt.getTime() <= input.startsAt.getTime()) {
+      throw new InvariantViolationError("Event endsAt must be after startsAt");
+    }
     return new Event({
       id: IdGenerator.generate(),
       title: input.title.trim(),
@@ -46,6 +51,7 @@ export class Event extends AggregateRoot<string> {
       organizerId: input.organizerId,
       status: "draft",
       startsAt: input.startsAt,
+      endsAt: input.endsAt,
       capacity: input.capacity,
       createdAt: new Date(),
     });
@@ -80,11 +86,12 @@ export class Event extends AggregateRoot<string> {
       throw new InvariantViolationError("Cannot publish an event that starts in the past");
     }
     this.props.status = "published";
-    this.record(
+    this.recordEvent(
       new EventPublished({
         eventId: this.id,
         title: this.props.title,
         startsAt: this.props.startsAt.toISOString(),
+        endsAt: this.props.endsAt.toISOString(),
       }),
     );
   }
@@ -101,9 +108,18 @@ export class Event extends AggregateRoot<string> {
     title?: string;
     description?: string;
     startsAt?: Date;
+    endsAt?: Date;
     capacity?: number;
   }): void {
     const changed: string[] = [];
+
+    // Validate the schedule window up front against the *prospective* values,
+    // so a startsAt/endsAt patch can never leave the event inverted.
+    const nextStartsAt = patch.startsAt ?? this.props.startsAt;
+    const nextEndsAt = patch.endsAt ?? this.props.endsAt;
+    if (nextEndsAt.getTime() <= nextStartsAt.getTime()) {
+      throw new InvariantViolationError("Event endsAt must be after startsAt");
+    }
 
     if (patch.title !== undefined && patch.title.trim() !== this.props.title) {
       if (patch.title.trim().length < 3) {
@@ -120,6 +136,10 @@ export class Event extends AggregateRoot<string> {
       this.props.startsAt = patch.startsAt;
       changed.push("startsAt");
     }
+    if (patch.endsAt !== undefined && patch.endsAt.getTime() !== this.props.endsAt.getTime()) {
+      this.props.endsAt = patch.endsAt;
+      changed.push("endsAt");
+    }
     if (patch.capacity !== undefined && patch.capacity !== this.props.capacity) {
       if (patch.capacity <= 0) {
         throw new InvariantViolationError("Event capacity must be positive");
@@ -129,7 +149,15 @@ export class Event extends AggregateRoot<string> {
     }
 
     if (changed.length > 0) {
-      this.record(new EventUpdated({ eventId: this.id, changedFields: changed }));
+      // Include the current endsAt so a consumer can (re)schedule the
+      // end-of-event action without an extra lookup.
+      this.recordEvent(
+        new EventUpdated({
+          eventId: this.id,
+          changedFields: changed,
+          endsAt: this.props.endsAt.toISOString(),
+        }),
+      );
     }
   }
 
@@ -149,6 +177,9 @@ export class Event extends AggregateRoot<string> {
   }
   get startsAt(): Date {
     return this.props.startsAt;
+  }
+  get endsAt(): Date {
+    return this.props.endsAt;
   }
   get capacity(): number {
     return this.props.capacity;

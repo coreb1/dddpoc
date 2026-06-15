@@ -9,7 +9,9 @@
     { "key": "baseUrl", "value": "http://localhost:3000", "type": "string" },
     { "key": "userId", "value": "", "type": "string" },
     { "key": "eventId", "value": "", "type": "string" },
-    { "key": "ticketId", "value": "", "type": "string" }
+    { "key": "ticketId", "value": "", "type": "string" },
+    { "key": "startsAt", "value": "", "type": "string" },
+    { "key": "endsAt", "value": "", "type": "string" }
   ],
   "item": [
     {
@@ -148,8 +150,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// startsAt must be a future ISO datetime (publishing rejects past events).",
-                  "pm.collectionVariables.set('startsAt', new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString());"
+                  "// Near-future window so the demo is watchable: startsAt +2min,",
+                  "// endsAt +3min. After you publish, the worker schedules a delayed",
+                  "// job that fires ~3min later (no cron). endsAt must be > startsAt.",
+                  "const now = Date.now();",
+                  "pm.collectionVariables.set('startsAt', new Date(now + 2 * 60 * 1000).toISOString());",
+                  "pm.collectionVariables.set('endsAt', new Date(now + 3 * 60 * 1000).toISOString());"
                 ]
               }
             },
@@ -172,7 +178,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Clean Architecture Live\",\n  \"description\": \"A demo event\",\n  \"organizerId\": \"{{userId}}\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"capacity\": 100\n}",
+              "raw": "{\n  \"title\": \"Clean Architecture Live\",\n  \"description\": \"A demo event\",\n  \"organizerId\": \"{{userId}}\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"endsAt\": \"{{endsAt}}\",\n  \"capacity\": 100\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {
@@ -226,6 +232,38 @@
               "path": ["api", "events", "{{eventId}}"]
             },
             "description": "Emits event.updated with the changed fields → Kafka → worker recompute."
+          },
+          "response": []
+        },
+        {
+          "name": "Reschedule end (PATCH endsAt)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Push endsAt out to +6min. The worker REPLACES the pending delayed",
+                  "// job so the 'event ended' action fires at the new time, not the old.",
+                  "pm.collectionVariables.set('endsAt', new Date(Date.now() + 6 * 60 * 1000).toISOString());"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"endsAt\": \"{{endsAt}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events", "{{eventId}}"]
+            },
+            "description": "Changes endsAt → emits event.updated (changedFields includes 'endsAt') → the worker re-schedules the delayed 'event ended' job to the new time. Watch the worker log: the job for {{eventId}} is re-queued with a new delay."
           },
           "response": []
         },

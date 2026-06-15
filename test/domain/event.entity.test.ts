@@ -6,11 +6,13 @@ import { InvariantViolationError } from "@/domain/shared/errors";
 const HOUR = 60 * 60 * 1000;
 
 function draftEvent(startsInMs = 24 * HOUR) {
+  const startsAt = new Date(Date.now() + startsInMs);
   return Event.create({
     title: "Clean Architecture Live",
     description: "demo",
     organizerId: "organizer-1",
-    startsAt: new Date(Date.now() + startsInMs),
+    startsAt,
+    endsAt: new Date(startsAt.getTime() + 3 * HOUR),
     capacity: 100,
   });
 }
@@ -22,13 +24,49 @@ describe("Event", () => {
     expect(event.canSellTickets()).toBe(false);
   });
 
-  it("publishes a future draft and records EventPublished", () => {
+  it("publishes a future draft and records EventPublished (carrying endsAt)", () => {
     const event = draftEvent();
     event.publish();
 
     expect(event.isPublished()).toBe(true);
     expect(event.canSellTickets()).toBe(true);
-    expect(event.pullEvents()[0]).toBeInstanceOf(EventPublished);
+
+    const published = event.pullEvents()[0];
+    expect(published).toBeInstanceOf(EventPublished);
+    // endsAt is in the payload so a consumer can schedule the end-of-event job.
+    expect(published?.payload).toMatchObject({ endsAt: event.endsAt.toISOString() });
+  });
+
+  it("rejects creation when endsAt is not after startsAt", () => {
+    const startsAt = new Date(Date.now() + 24 * HOUR);
+    expect(() =>
+      Event.create({
+        title: "Bad window",
+        description: "",
+        organizerId: "o1",
+        startsAt,
+        endsAt: startsAt, // equal -> invalid
+        capacity: 10,
+      }),
+    ).toThrow(InvariantViolationError);
+  });
+
+  it("records EventUpdated with endsAt change + the new endsAt in the payload", () => {
+    const event = draftEvent();
+    const newEndsAt = new Date(event.endsAt.getTime() + HOUR);
+    event.applyUpdate({ endsAt: newEndsAt });
+
+    const updated = event.pullEvents()[0];
+    expect(updated).toBeInstanceOf(EventUpdated);
+    expect(updated?.payload).toMatchObject({
+      changedFields: ["endsAt"],
+      endsAt: newEndsAt.toISOString(),
+    });
+  });
+
+  it("rejects an update that would put endsAt at/before startsAt", () => {
+    const event = draftEvent();
+    expect(() => event.applyUpdate({ endsAt: event.startsAt })).toThrow(InvariantViolationError);
   });
 
   it("refuses to publish twice or to publish a past event", () => {

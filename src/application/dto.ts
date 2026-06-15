@@ -46,6 +46,7 @@ export class EventDto {
     public readonly isPublished: boolean,
     public readonly canSellTickets: boolean,
     public readonly startsAt: string,
+    public readonly endsAt: string,
     public readonly capacity: number,
     public readonly createdAt: string,
   ) {}
@@ -60,6 +61,7 @@ export class EventDto {
       e.isPublished(),
       e.canSellTickets(),
       e.startsAt.toISOString(),
+      e.endsAt.toISOString(),
       e.capacity,
       e.createdAt.toISOString(),
     );

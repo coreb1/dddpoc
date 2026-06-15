@@ -52,7 +52,7 @@ export class User extends AggregateRoot<string> {
       createdAt: new Date(),
     });
 
-    user.record(
+    user.recordEvent(
       new UserRegistered({
         userId: user.id,
         email: user.props.email.value,

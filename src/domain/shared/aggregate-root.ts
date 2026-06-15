@@ -11,7 +11,7 @@ export abstract class AggregateRoot<TId = string> {
 
   private _events: DomainEvent[] = [];
 
-  protected record(event: DomainEvent): void {
+  protected recordEvent(event: DomainEvent): void {
     this._events.push(event);
   }
 

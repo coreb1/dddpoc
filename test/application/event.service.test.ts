@@ -39,7 +39,8 @@ describe("EventService", () => {
       title: "Clean Architecture Live",
       description: "demo",
       organizerId,
-      startsAt: futureIso(),
+      startsAt: futureIso(7),
+      endsAt: futureIso(8),
       capacity: 100,
     });
 
@@ -49,7 +50,8 @@ describe("EventService", () => {
         title: "Orphan event",
         description: "",
         organizerId: "ghost",
-        startsAt: futureIso(),
+        startsAt: futureIso(7),
+        endsAt: futureIso(8),
         capacity: 10,
       }),
     ).rejects.toBeInstanceOf(NotFoundError);
@@ -67,5 +69,14 @@ describe("EventService", () => {
 
     const updated = bus.published.find((e) => e.name === "event.updated");
     expect(updated?.payload).toMatchObject({ changedFields: ["capacity"] });
+  });
+
+  it("carries the new endsAt on event.updated so the worker can reschedule", async () => {
+    const created = await newEvent();
+    const newEndsAt = futureIso(9);
+    await service.update(created.id, { endsAt: newEndsAt });
+
+    const updated = bus.published.find((e) => e.name === "event.updated");
+    expect(updated?.payload).toMatchObject({ changedFields: ["endsAt"], endsAt: newEndsAt });
   });
 });

@@ -34,6 +34,7 @@ class Seeder {
       description: "A demo event",
       organizerId: user.id,
       startsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // +7 days
+      endsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000 + 3 * 60 * 60 * 1000), // +3h
       capacity: 100,
     });
     event.publish();

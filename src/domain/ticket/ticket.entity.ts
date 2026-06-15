@@ -45,7 +45,7 @@ export class Ticket extends AggregateRoot<string> {
       validUntil: input.validUntil,
       createdAt: new Date(),
     });
-    ticket.record(
+    ticket.recordEvent(
       new TicketIssued({
         ticketId: ticket.id,
         eventId: ticket.props.eventId,

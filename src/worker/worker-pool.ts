@@ -1,26 +1,36 @@
 import { Worker, type Job } from "bullmq";
 import { RedisConnection } from "@/infrastructure/messaging/bullmq/connection";
+import type { EventHandler } from "@/application/handlers/event-handler";
+import type { QueueName } from "@/infrastructure/messaging/bullmq/queues";
 import type { EventRoute } from "@/worker/event-route";
 
 /**
- * Owns the BullMQ Workers — one per routed queue. BullMQ gives us, for free:
- * durable jobs (Redis), automatic retries with exponential backoff (configured
- * on enqueue), and a failed-jobs set acting as a dead-letter queue.
+ * Owns the BullMQ Workers — one per distinct queue (several routes may share a
+ * queue, e.g. `event.published` and `event.updated` both feed `event-ended`).
+ * BullMQ gives us, for free: durable jobs (Redis), retries with exponential
+ * backoff, delayed-job promotion (the scheduler), and a failed-jobs set (DLQ).
  */
 export class WorkerPool {
   private readonly workers: Worker[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private readonly handlerByQueue = new Map<QueueName, EventHandler<any>>();
 
-  constructor(private readonly routes: EventRoute[]) {}
+  constructor(routes: EventRoute[]) {
+    for (const route of routes) {
+      if (!this.handlerByQueue.has(route.queue)) {
+        this.handlerByQueue.set(route.queue, route.handler);
+      }
+    }
+  }
 
   start(): void {
     const connection = RedisConnection.getClient();
 
-    for (const route of this.routes) {
-      const worker = new Worker(
-        route.queue,
-        async (job: Job) => route.handler.handle(job.data),
-        { connection, concurrency: 5 },
-      );
+    for (const [queue, handler] of this.handlerByQueue) {
+      const worker = new Worker(queue, async (job: Job) => handler.handle(job.data), {
+        connection,
+        concurrency: 5,
+      });
 
       worker.on("completed", (job) =>
         console.log(`[bullmq:${worker.name}] job ${job.id} completed`),

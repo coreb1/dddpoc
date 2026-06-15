@@ -14,10 +14,12 @@ import { TicketService } from "@/application/services/ticket.service";
 import { SyncUserOnRegistered } from "@/application/handlers/on-user-registered";
 import { GenerateTicketPdfOnIssued } from "@/application/handlers/on-ticket-issued";
 import { RecomputeOnEventUpdated } from "@/application/handlers/on-event-updated";
+import { HandleEventEnded } from "@/application/handlers/on-event-ended";
 
 import { UserRegistered } from "@/domain/user/user.events";
 import { TicketIssued } from "@/domain/ticket/ticket.events";
-import { EventUpdated } from "@/domain/event/event.events";
+import { EventPublished, EventUpdated } from "@/domain/event/event.events";
+import type { EventUpdatedPayload, EventPublishedPayload } from "@/domain/event/event.events";
 import { QueueName } from "@/infrastructure/messaging/bullmq/queues";
 
 /**
@@ -105,6 +107,26 @@ export class Bootstrap {
         eventName: EventUpdated.NAME,
         queue: QueueName.EventRecompute,
         handler: new RecomputeOnEventUpdated(ct.resolve(Tokens.eventRepository)),
+      },
+      // --- event-driven scheduling (no cron) -------------------------------
+      // On publish: schedule the end-of-event action as a delayed BullMQ job
+      // that fires at endsAt.
+      {
+        eventName: EventPublished.NAME,
+        queue: QueueName.EventEnded,
+        handler: new HandleEventEnded(ct.resolve(Tokens.eventRepository)),
+        replace: true,
+        delayMs: (p: EventPublishedPayload) => new Date(p.endsAt).getTime() - Date.now(),
+      },
+      // On update where endsAt changed: re-schedule it (replace the pending
+      // delayed job with one at the new endsAt).
+      {
+        eventName: EventUpdated.NAME,
+        queue: QueueName.EventEnded,
+        handler: new HandleEventEnded(ct.resolve(Tokens.eventRepository)),
+        replace: true,
+        shouldEnqueue: (p: EventUpdatedPayload) => p.changedFields.includes("endsAt"),
+        delayMs: (p: EventUpdatedPayload) => new Date(p.endsAt).getTime() - Date.now(),
       },
     ]);
 

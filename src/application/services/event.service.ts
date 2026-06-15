@@ -17,6 +17,7 @@ export class EventService {
     description: string;
     organizerId: string;
     startsAt: string;
+    endsAt: string;
     capacity: number;
   }): Promise<EventDto> {
     // Referential integrity across aggregates lives in the service.
@@ -28,6 +29,7 @@ export class EventService {
       description: input.description,
       organizerId: input.organizerId,
       startsAt: new Date(input.startsAt),
+      endsAt: new Date(input.endsAt),
       capacity: input.capacity,
     });
     await this.events.save(event);
@@ -52,13 +54,20 @@ export class EventService {
 
   async update(
     id: string,
-    patch: { title?: string; description?: string; startsAt?: string; capacity?: number },
+    patch: {
+      title?: string;
+      description?: string;
+      startsAt?: string;
+      endsAt?: string;
+      capacity?: number;
+    },
   ): Promise<EventDto> {
     const event = await this.load(id);
     event.applyUpdate({
       title: patch.title,
       description: patch.description,
       startsAt: patch.startsAt ? new Date(patch.startsAt) : undefined,
+      endsAt: patch.endsAt ? new Date(patch.endsAt) : undefined,
       capacity: patch.capacity,
     });
     await this.events.save(event);

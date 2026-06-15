@@ -49,6 +49,7 @@ export class EventMapper {
       organizerId: row.organizerId,
       status: row.status,
       startsAt: row.startsAt,
+      endsAt: row.endsAt,
       capacity: row.capacity,
       createdAt: row.createdAt,
     });
@@ -62,6 +63,7 @@ export class EventMapper {
       organizerId: event.organizerId,
       status: event.status,
       startsAt: event.startsAt,
+      endsAt: event.endsAt,
       capacity: event.capacity,
       createdAt: event.createdAt,
     };

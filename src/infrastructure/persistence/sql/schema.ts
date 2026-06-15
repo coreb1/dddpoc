@@ -34,6 +34,7 @@ export const events = pgTable("events", {
     .references(() => users.id, { onDelete: "cascade" }),
   status: eventStatus("status").notNull().default("draft"),
   startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
   capacity: integer("capacity").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

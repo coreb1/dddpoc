@@ -42,6 +42,7 @@ describe("TicketService", () => {
       description: "demo",
       organizerId: owner.id,
       startsAt: new Date(Date.now() + 7 * DAY),
+      endsAt: new Date(Date.now() + 7 * DAY + 3 * 60 * 60 * 1000),
       capacity,
     });
     event.publish();
@@ -73,6 +74,7 @@ describe("TicketService", () => {
       description: "",
       organizerId: owner.id,
       startsAt: new Date(Date.now() + 7 * DAY),
+      endsAt: new Date(Date.now() + 7 * DAY + 3 * 60 * 60 * 1000),
       capacity: 10,
     });
     await events.save(draft);

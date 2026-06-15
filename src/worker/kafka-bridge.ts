@@ -1,20 +1,30 @@
 import type { Consumer } from "kafkajs";
 import type { DomainEventEnvelope } from "@/domain/shared/domain-event";
 import { KafkaConnection, Topics } from "@/infrastructure/messaging/kafka/kafka-client";
-import { QueueRegistry, type QueueName } from "@/infrastructure/messaging/bullmq/queues";
+import { QueueRegistry } from "@/infrastructure/messaging/bullmq/queues";
 import type { EventRoute } from "@/worker/event-route";
 
 /**
  * The BRIDGE. A Kafka consumer subscribes to the routed domain-event topics
- * and, for each message, enqueues a BullMQ job. Kafka = the event log /
- * fan-out; BullMQ = durable, retryable execution of the side effect.
+ * and, for each message, enqueues one BullMQ job per matching route. Kafka =
+ * the event log / fan-out; BullMQ = durable, retryable execution — and, via
+ * delayed jobs, a cron-free scheduler.
+ *
+ * A single event can have several routes (e.g. `event.updated` triggers both a
+ * recompute AND a re-schedule of the end-of-event action).
  */
 export class KafkaToBullmqBridge {
   private consumer: Consumer | null = null;
-  private readonly queueByEvent: Map<string, QueueName>;
+  private readonly routesByEvent = new Map<string, EventRoute[]>();
+  private readonly topics: string[];
 
-  constructor(private readonly routes: EventRoute[]) {
-    this.queueByEvent = new Map(routes.map((r) => [r.eventName, r.queue]));
+  constructor(routes: EventRoute[]) {
+    for (const route of routes) {
+      const list = this.routesByEvent.get(route.eventName) ?? [];
+      list.push(route);
+      this.routesByEvent.set(route.eventName, list);
+    }
+    this.topics = [...this.routesByEvent.keys()].map((name) => Topics.forEvent(name));
   }
 
   async start(): Promise<void> {
@@ -23,40 +33,65 @@ export class KafkaToBullmqBridge {
     const consumer = KafkaConnection.getClient().consumer({ groupId: "dddpoc-worker" });
     await consumer.connect();
 
-    for (const route of this.routes) {
+    for (const topic of this.topics) {
       // fromBeginning: true so the worker processes messages already in the
-      // topic (produced before it joined) — friendlier for a demo, and safe
-      // because the bridge dedupes by jobId. Note: this only applies until the
-      // group has committed offsets; afterwards it resumes from the commit.
-      await consumer.subscribe({ topic: Topics.forEvent(route.eventName), fromBeginning: true });
+      // topic (produced before it joined) — friendlier for a demo. Only applies
+      // until the group has committed offsets; afterwards it resumes from there.
+      await consumer.subscribe({ topic, fromBeginning: true });
     }
 
     await consumer.run({
-      eachMessage: async ({ topic, message }) => {
+      eachMessage: async ({ topic, partition, message }) => {
         if (!message.value) return;
         const event = JSON.parse(message.value.toString()) as DomainEventEnvelope;
-        const queue = this.queueByEvent.get(event.name);
-        if (!queue) return;
+        const routes = this.routesByEvent.get(event.name) ?? [];
 
-        try {
-          // jobId makes re-delivery idempotent: the same Kafka message won't
-          // enqueue a duplicate job. Note: BullMQ custom ids cannot contain ':'.
-          await QueueRegistry.get(queue).add(event.name, event.payload, {
-            jobId: `${event.name}__${event.aggregateId}`,
-          });
-          console.log(`[bridge] ${topic} -> queued '${queue}' job for ${event.aggregateId}`);
-        } catch (err) {
-          // Surface the real cause (kafkajs logLevel is NOTHING and would hide
-          // it). Rethrow so the offset is not committed and Kafka redelivers.
-          console.error(`[bridge] enqueue FAILED for ${event.name} @ offset ${message.offset}:`, err);
-          throw err;
+        for (const route of routes) {
+          if (route.shouldEnqueue && !route.shouldEnqueue(event.payload)) continue;
+          await this.enqueue(route, event, topic, partition, message.offset);
         }
       },
     });
 
     this.consumer = consumer;
-    const topics = this.routes.map((r) => Topics.forEvent(r.eventName)).join(", ");
-    console.log(`[bridge] consuming topics: ${topics}`);
+    console.log(`[bridge] consuming topics: ${this.topics.join(", ")}`);
+  }
+
+  private async enqueue(
+    route: EventRoute,
+    event: DomainEventEnvelope,
+    topic: string,
+    partition: number,
+    offset: string,
+  ): Promise<void> {
+    const queue = QueueRegistry.get(route.queue);
+
+    // Two id strategies:
+    //  - replace (scheduled) routes use a STABLE per-aggregate id so a later
+    //    event (e.g. endsAt changed) can find and replace the pending job.
+    //  - immediate routes use a per-MESSAGE id (topic-partition-offset) so only
+    //    a true Kafka redelivery is deduped, not legitimately repeated events.
+    const jobId = route.replace
+      ? `${route.queue}__${event.aggregateId}`
+      : `${topic}-${partition}-${offset}`;
+
+    const delay = route.delayMs ? Math.max(0, route.delayMs(event.payload)) : undefined;
+
+    try {
+      if (route.replace) {
+        // Drop any pending (delayed) job so the new delay takes effect.
+        await QueueRegistry.get(route.queue).remove(jobId).catch(() => undefined);
+      }
+      await queue.add(event.name, event.payload, { jobId, delay });
+
+      const when = delay ? `in ${Math.round(delay / 1000)}s` : "now";
+      console.log(`[bridge] ${topic} -> '${route.queue}' job for ${event.aggregateId} (${when})`);
+    } catch (err) {
+      // Surface the real cause (kafkajs logLevel is NOTHING). Rethrow so the
+      // offset is not committed and Kafka redelivers.
+      console.error(`[bridge] enqueue FAILED for ${event.name} @ offset ${offset}:`, err);
+      throw err;
+    }
   }
 
   async stop(): Promise<void> {
@@ -74,14 +109,11 @@ export class KafkaToBullmqBridge {
     await admin.connect();
     try {
       const created = await admin.createTopics({
-        topics: this.routes.map((route) => ({
-          topic: Topics.forEvent(route.eventName),
-          numPartitions: 1,
-          replicationFactor: 1,
-        })),
+        topics: this.topics.map((topic) => ({ topic, numPartitions: 1, replicationFactor: 1 })),
       });
-      const names = this.routes.map((r) => Topics.forEvent(r.eventName)).join(", ");
-      console.log(`[bridge] topics ready (${created ? "created" : "already existed"}): ${names}`);
+      console.log(
+        `[bridge] topics ready (${created ? "created" : "already existed"}): ${this.topics.join(", ")}`,
+      );
     } finally {
       await admin.disconnect();
     }
